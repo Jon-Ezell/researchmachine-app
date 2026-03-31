@@ -7,19 +7,29 @@ import type { ResearchSession, Source } from '@/lib/types'
 
 const execFileAsync = promisify(execFile)
 
-// Parse yt-dlp flat-playlist output line: "ID TITLE URL DURATION CHANNEL THUMBNAIL"
-// We use --print with a template to get structured output
-function parseLine(line: string): Partial<Source> | null {
+// yt-dlp may not be on PATH in the Next.js server process (common on macOS/Homebrew)
+const YT_DLP = process.env.YT_DLP_PATH ?? '/opt/homebrew/bin/yt-dlp'
+
+function parseLine(line: string): Source | null {
   try {
     const obj = JSON.parse(line)
+    if (!obj.id) return null
+
+    // thumbnails is an array; pick the highest-res one
+    const thumbnail =
+      obj.thumbnail ??
+      (Array.isArray(obj.thumbnails) && obj.thumbnails.length > 0
+        ? obj.thumbnails[obj.thumbnails.length - 1].url
+        : `https://i.ytimg.com/vi/${obj.id}/hqdefault.jpg`)
+
     return {
       id: randomUUID(),
       videoId: obj.id,
       title: obj.title ?? 'Untitled',
       channel: obj.channel ?? obj.uploader ?? 'Unknown',
       url: obj.webpage_url ?? `https://www.youtube.com/watch?v=${obj.id}`,
-      duration: obj.duration ?? 0,
-      thumbnailUrl: obj.thumbnail ?? `https://i.ytimg.com/vi/${obj.id}/hqdefault.jpg`,
+      duration: typeof obj.duration === 'number' ? Math.round(obj.duration) : 0,
+      thumbnailUrl: thumbnail,
       approved: true,
       transcriptPath: null,
       transcriptStatus: 'pending' as const,
@@ -37,10 +47,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'topic is required' }, { status: 400 })
     }
 
-    const { stdout } = await execFileAsync('yt-dlp', [
+    const { stdout } = await execFileAsync(YT_DLP, [
       `ytsearch${maxResults}:${topic}`,
       '--flat-playlist',
-      '--print', '%j',       // JSON per entry
+      '--dump-json',        // prints one JSON object per line
       '--no-warnings',
       '--skip-download',
     ], { timeout: 30_000 })
@@ -50,9 +60,8 @@ export async function POST(req: NextRequest) {
       .split('\n')
       .filter(Boolean)
       .map(parseLine)
-      .filter((v): v is Source => v !== null && !!v.videoId)
+      .filter((v): v is Source => v !== null)
 
-    // Create and persist the session
     const now = new Date().toISOString()
     const session: ResearchSession = {
       id: randomUUID(),

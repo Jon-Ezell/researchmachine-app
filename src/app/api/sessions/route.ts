@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import fs from 'fs'
 import { getAllSessions, getSession, saveSession, deleteSession } from '@/lib/sessions'
 
 export async function GET(req: NextRequest) {
@@ -37,6 +38,13 @@ export async function DELETE(req: NextRequest) {
   const { searchParams } = new URL(req.url)
   const id = searchParams.get('id')
   if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 })
+
+  // Delete vault file if it exists
+  const session = getSession(id)
+  if (session?.vaultPath) {
+    try { fs.unlinkSync(session.vaultPath) } catch { /* file already gone, ignore */ }
+  }
+
   deleteSession(id)
   return NextResponse.json({ ok: true })
 }

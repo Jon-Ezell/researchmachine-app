@@ -4,7 +4,11 @@ import { getSession, saveSession } from '@/lib/sessions'
 import { notebookCreate, sourceAdd, notebookQuery } from '@/lib/notebooklm'
 import type { Theme } from '@/lib/types'
 
-const anthropic = new Anthropic()
+function getAnthropicClient() {
+  return new Anthropic({
+    apiKey: process.env.ANTHROPIC_API_KEY,
+  })
+}
 
 // Parse Claude's structured synthesis response into typed fields
 function parseSynthesis(raw: string): {
@@ -36,10 +40,11 @@ function parseSynthesis(raw: string): {
 }
 
 export async function POST(req: NextRequest) {
+  let sessionId: string | null = null
   try {
-    const { sessionId } = await req.json() as { sessionId: string }
+    ;({ sessionId } = await req.json() as { sessionId: string })
 
-    const session = getSession(sessionId)
+    const session = getSession(sessionId!)
     if (!session) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 })
     }
@@ -109,7 +114,7 @@ Include 3-6 themes, 4-8 takeaways, and 3-8 tags.
     const rawSynthesis = await notebookQuery(notebookId, synthesisPrompt)
 
     // ── Step 4: Use Claude to structure the output ───────────────────────────
-    const structureMsg = await anthropic.messages.create({
+    const structureMsg = await getAnthropicClient().messages.create({
       model: 'claude-opus-4-6',
       max_tokens: 4096,
       messages: [
@@ -154,13 +159,10 @@ ${rawSynthesis}`,
     console.error('[/api/synthesize]', message)
 
     // Mark session as error
-    try {
-      const { sessionId } = await req.json().catch(() => ({ sessionId: null }))
-      if (sessionId) {
-        const s = getSession(sessionId)
-        if (s) { s.status = 'error'; s.error = message; saveSession(s) }
-      }
-    } catch { /* best-effort */ }
+    if (sessionId) {
+      const s = getSession(sessionId)
+      if (s) { s.status = 'error'; s.error = message; saveSession(s) }
+    }
 
     return NextResponse.json({ error: message }, { status: 500 })
   }

@@ -26,69 +26,104 @@ export default function HistoryPage() {
   }
 
   const filtered = sessions.filter(s =>
-    !filter.trim() || s.topic.toLowerCase().includes(filter.toLowerCase()) ||
+    !filter.trim() ||
+    s.topic.toLowerCase().includes(filter.toLowerCase()) ||
     s.tags.some(t => t.toLowerCase().includes(filter.toLowerCase()))
   )
 
   const statusColor: Record<string, string> = {
-    complete: 'var(--green)', error: 'var(--red)',
-    curating: 'var(--amber)', processing: 'var(--amber)', synthesizing: 'var(--amber)',
+    complete:     'var(--green)',
+    error:        'var(--red)',
+    curating:     'var(--accent)',
+    processing:   'var(--accent)',
+    synthesizing: 'var(--accent)',
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-6 py-12">
+    <div className="page-wrapper pt-10 pb-20">
+
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
         <div>
-          <p className="eyebrow mb-2">Vault</p>
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--white)', fontFamily: 'var(--font-serif)' }}>
+          <p className="eyebrow mb-3">Vault</p>
+          <h1
+            className="text-3xl sm:text-4xl"
+            style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)', fontWeight: 700 }}
+          >
             Research History
           </h1>
         </div>
         <button
           onClick={() => router.push('/')}
-          className="px-4 py-2 rounded-lg text-xs font-medium cursor-pointer transition-all"
-          style={{ background: 'var(--amber)', color: 'var(--bg)', fontFamily: 'var(--font-mono)' }}
+          className="self-start sm:self-auto px-4 py-2.5 rounded-lg text-sm font-medium cursor-pointer transition-all min-h-[44px]"
+          style={{
+            background: 'var(--accent)',
+            color: '#faf9f6',
+            fontFamily: 'var(--font-ui)',
+            letterSpacing: '0.01em',
+          }}
         >
           + New Research
         </button>
       </div>
 
       {/* Search filter */}
-      <input
-        value={filter}
-        onChange={e => setFilter(e.target.value)}
-        placeholder="Filter by topic or tag…"
-        className="w-full px-4 py-3 rounded-lg text-sm outline-none mb-6 transition-all"
-        style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text)' }}
-        onFocus={e => { e.currentTarget.style.borderColor = 'var(--amber-dim)' }}
-        onBlur={e => { e.currentTarget.style.borderColor = 'var(--border)' }}
-      />
+      <div className="relative mb-5">
+        <label htmlFor="vault-filter" className="sr-only">Filter sessions</label>
+        <input
+          id="vault-filter"
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          placeholder="Filter by topic or tag…"
+          className="w-full px-4 py-3 rounded-xl text-sm outline-none transition-all"
+          style={{
+            background: 'var(--surface)',
+            border: '1.5px solid var(--border)',
+            color: 'var(--ink)',
+            fontFamily: 'var(--font-ui)',
+            boxShadow: '0 1px 3px rgba(26,25,22,0.04)',
+          }}
+          onFocus={e => {
+            e.currentTarget.style.borderColor = 'var(--accent-dim)'
+            e.currentTarget.style.boxShadow = '0 0 0 3px var(--accent-glow), 0 1px 3px rgba(26,25,22,0.04)'
+          }}
+          onBlur={e => {
+            e.currentTarget.style.borderColor = 'var(--border)'
+            e.currentTarget.style.boxShadow = '0 1px 3px rgba(26,25,22,0.04)'
+          }}
+        />
+      </div>
 
+      <hr className="rule mb-0" />
+
+      {/* Sessions list */}
       {loading ? (
-        <p className="text-sm text-center py-12" style={{ color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
+        <p
+          className="text-sm text-center py-16"
+          style={{ color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}
+        >
           loading…
         </p>
       ) : filtered.length === 0 ? (
-        <div className="text-center py-16">
-          <p className="text-sm mb-2" style={{ color: 'var(--muted)' }}>
-            {filter ? 'No sessions match that filter.' : 'No research sessions yet.'}
+        <div className="text-center py-20">
+          <p className="text-base mb-3" style={{ color: 'var(--muted)', fontFamily: 'var(--font-body)' }}>
+            {filter ? 'No sessions match that filter.' : 'Your vault is empty.'}
           </p>
           {!filter && (
             <button
               onClick={() => router.push('/')}
-              className="text-xs cursor-pointer"
-              style={{ color: 'var(--amber)' }}
+              className="text-sm cursor-pointer transition-opacity hover:opacity-70"
+              style={{ color: 'var(--accent)', fontFamily: 'var(--font-ui)' }}
             >
               Start your first research session →
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-2">
+        <div>
           {filtered.map(session => {
             const dateStr = new Date(session.createdAt).toLocaleDateString('en-US', {
-              month: 'short', day: 'numeric', year: 'numeric',
+              month: 'long', day: 'numeric', year: 'numeric',
             })
             const sourceCount = session.sources.filter(s => s.approved).length
 
@@ -96,49 +131,54 @@ export default function HistoryPage() {
               <div
                 key={session.id}
                 onClick={() => router.push(`/session/${session.id}`)}
-                className="p-4 rounded-lg border cursor-pointer transition-all"
-                style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-                onMouseEnter={e => {
-                  const el = e.currentTarget as HTMLElement
-                  el.style.borderColor = 'var(--border2)'
-                  el.style.background = 'var(--surface2)'
-                }}
-                onMouseLeave={e => {
-                  const el = e.currentTarget as HTMLElement
-                  el.style.borderColor = 'var(--border)'
-                  el.style.background = 'var(--surface)'
-                }}
+                className="py-5 border-b cursor-pointer transition-colors group"
+                style={{ borderColor: 'var(--border)' }}
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <p className="text-sm font-semibold truncate" style={{ color: 'var(--white)' }}>
+                    <div className="flex items-center gap-2.5 mb-1.5">
+                      <p
+                        className="text-base font-medium leading-snug group-hover:underline decoration-1 underline-offset-2"
+                        style={{
+                          color: 'var(--ink)',
+                          fontFamily: 'var(--font-display)',
+                          textDecorationColor: 'var(--accent)',
+                        }}
+                      >
                         {session.topic}
                       </p>
                       {session.vaultPath && (
-                        <span className="text-xs" style={{ color: 'var(--green)', fontFamily: 'var(--font-mono)' }}>
-                          ✓ vault
+                        <span
+                          className="text-xs shrink-0"
+                          style={{ color: 'var(--green)', fontFamily: 'var(--font-mono)' }}
+                        >
+                          ✓
                         </span>
                       )}
                     </div>
-                    <p className="text-xs" style={{ color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
+                    <p className="text-xs mb-2" style={{ color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
                       {dateStr} · {sourceCount} source{sourceCount !== 1 ? 's' : ''}
                     </p>
                     {session.summary && (
                       <p
-                        className="text-xs mt-2 leading-relaxed line-clamp-2"
-                        style={{ color: 'var(--muted)' }}
+                        className="text-sm leading-relaxed line-clamp-2"
+                        style={{ color: 'var(--muted)', fontFamily: 'var(--font-body)' }}
                       >
                         {session.summary}
                       </p>
                     )}
                     {session.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-2">
+                      <div className="flex flex-wrap gap-1.5 mt-3">
                         {session.tags.slice(0, 5).map(tag => (
                           <span
                             key={tag}
-                            className="text-xs px-1.5 py-0.5 rounded"
-                            style={{ background: 'var(--surface3)', color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}
+                            className="text-xs px-2 py-0.5 rounded-full border"
+                            style={{
+                              borderColor: 'var(--border)',
+                              color: 'var(--muted)',
+                              fontFamily: 'var(--font-ui)',
+                              background: 'var(--surface2)',
+                            }}
                           >
                             {tag}
                           </span>
@@ -146,21 +186,21 @@ export default function HistoryPage() {
                       </div>
                     )}
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+
+                  <div className="flex items-start gap-2 shrink-0 mt-0.5">
                     <span
-                      className="text-xs px-2 py-0.5 rounded-full border"
+                      className="text-xs"
                       style={{
                         color: statusColor[session.status] ?? 'var(--muted)',
-                        borderColor: statusColor[session.status] ?? 'var(--border)',
                         fontFamily: 'var(--font-mono)',
                       }}
                     >
-                      {session.status}
+                      {session.status === 'complete' ? '✓' : session.status}
                     </span>
                     <button
                       onClick={(e) => deleteSession(session.id, e)}
-                      className="text-xs opacity-0 group-hover:opacity-100 cursor-pointer transition-opacity hover:opacity-100"
-                      style={{ color: 'var(--muted2)' }}
+                      className="text-xs cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity hover:opacity-100 min-h-[24px] min-w-[24px] flex items-center justify-center"
+                      style={{ color: 'var(--muted2)', fontFamily: 'var(--font-mono)' }}
                       title="Delete session"
                     >
                       ✕

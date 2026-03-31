@@ -31,52 +31,123 @@ function Field({
   type?: string
   placeholder?: string
 }) {
+  const fieldId = label.toLowerCase().replace(/\s+/g, '-')
+
   return (
-    <div className="py-5 border-b" style={{ borderColor: 'var(--border)' }}>
-      <div className="flex items-start justify-between gap-6">
+    <div className="py-6 border-b" style={{ borderColor: 'var(--border)' }}>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-6">
         <div className="flex-1">
-          <p className="text-sm font-medium mb-0.5" style={{ color: 'var(--white)' }}>{label}</p>
+          <label
+            htmlFor={fieldId}
+            className="text-sm font-medium block mb-0.5"
+            style={{ color: 'var(--ink)', fontFamily: 'var(--font-ui)' }}
+          >
+            {label}
+          </label>
           {description && (
-            <p className="text-xs" style={{ color: 'var(--muted)' }}>{description}</p>
+            <p className="text-xs" style={{ color: 'var(--muted)', fontFamily: 'var(--font-ui)' }}>
+              {description}
+            </p>
           )}
         </div>
         <input
+          id={fieldId}
           type={type}
           value={value}
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-64 px-3 py-2 rounded-lg text-xs outline-none transition-all"
+          className="sm:w-72 w-full px-3 py-2.5 rounded-lg text-xs outline-none transition-all min-h-[44px]"
           style={{
-            background: 'var(--surface2)',
-            border: '1px solid var(--border)',
-            color: 'var(--text)',
+            background: 'var(--surface)',
+            border: '1.5px solid var(--border)',
+            color: 'var(--ink)',
             fontFamily: 'var(--font-mono)',
+            boxShadow: '0 1px 2px rgba(26,25,22,0.03)',
           }}
-          onFocus={e => { e.currentTarget.style.borderColor = 'var(--amber-dim)' }}
-          onBlur={e => { e.currentTarget.style.borderColor = 'var(--border)' }}
+          onFocus={e => {
+            e.currentTarget.style.borderColor = 'var(--accent-dim)'
+            e.currentTarget.style.boxShadow = '0 0 0 3px var(--accent-glow)'
+          }}
+          onBlur={e => {
+            e.currentTarget.style.borderColor = 'var(--border)'
+            e.currentTarget.style.boxShadow = '0 1px 2px rgba(26,25,22,0.03)'
+          }}
         />
       </div>
     </div>
   )
 }
 
-function ConnectionStatus({ url, label }: { url: string; label: string }) {
-  const [status, setStatus] = useState<'checking' | 'ok' | 'error'>('checking')
+function NotebookLMStatus() {
+  const [status, setStatus] = useState<'checking' | 'running' | 'stopped'>('checking')
+  const [acting, setActing] = useState(false)
+
+  async function poll() {
+    try {
+      const res = await fetch('/api/sidecar')
+      const data = await res.json()
+      setStatus(data.status === 'running' ? 'running' : 'stopped')
+    } catch {
+      setStatus('stopped')
+    }
+  }
 
   useEffect(() => {
-    // For NotebookLM MCP, try a lightweight OPTIONS/GET
-    fetch(url, { method: 'GET', signal: AbortSignal.timeout(3000) })
-      .then(() => setStatus('ok'))
-      .catch(() => setStatus('error'))
-  }, [url])
+    poll()
+    const interval = setInterval(poll, 5000)
+    return () => clearInterval(interval)
+  }, [])
 
-  const colors = { checking: 'var(--muted)', ok: 'var(--green)', error: 'var(--red)' }
-  const labels = { checking: 'checking…', ok: 'connected', error: 'not reachable' }
+  async function handleStart() {
+    setActing(true)
+    setStatus('checking')
+    try {
+      await fetch('/api/sidecar', { method: 'POST' })
+      await poll()
+    } finally {
+      setActing(false)
+    }
+  }
+
+  async function handleStop() {
+    setActing(true)
+    try {
+      await fetch('/api/sidecar', { method: 'DELETE' })
+      setStatus('stopped')
+    } finally {
+      setActing(false)
+    }
+  }
+
+  const dotColor = status === 'running' ? 'var(--green)' : status === 'checking' ? 'var(--muted)' : 'var(--red)'
+  const label    = status === 'running' ? 'running' : status === 'checking' ? 'checking…' : 'stopped'
 
   return (
-    <div className="flex items-center gap-2 text-xs" style={{ fontFamily: 'var(--font-mono)' }}>
-      <span className="w-1.5 h-1.5 rounded-full" style={{ background: colors[status] }} />
-      <span style={{ color: colors[status] }}>{label}: {labels[status]}</span>
+    <div className="flex items-center justify-between py-3">
+      <div className="flex items-center gap-2.5">
+        <span className="w-2 h-2 rounded-full shrink-0" style={{ background: dotColor }} />
+        <span className="text-sm" style={{ color: 'var(--ink2)', fontFamily: 'var(--font-ui)' }}>
+          NotebookLM MCP
+        </span>
+        <span className="text-xs" style={{ color: dotColor, fontFamily: 'var(--font-mono)' }}>
+          {label}
+        </span>
+      </div>
+      {status !== 'checking' && (
+        <button
+          onClick={status === 'running' ? handleStop : handleStart}
+          disabled={acting}
+          className="text-xs px-3 py-1.5 rounded-lg border cursor-pointer transition-all disabled:opacity-40"
+          style={{
+            fontFamily: 'var(--font-ui)',
+            color: status === 'running' ? 'var(--red)' : 'var(--accent)',
+            borderColor: status === 'running' ? 'var(--red)' : 'var(--accent)',
+            background: 'transparent',
+          }}
+        >
+          {acting ? '…' : status === 'running' ? 'Stop' : 'Start'}
+        </button>
+      )}
     </div>
   )
 }
@@ -106,40 +177,76 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-6 py-12">
+    <div className="page-wrapper pt-10 pb-20">
+
       {/* Header */}
-      <div className="mb-8">
-        <p className="eyebrow mb-2">Configuration</p>
-        <h1 className="text-2xl font-bold" style={{ color: 'var(--white)', fontFamily: 'var(--font-serif)' }}>
+      <div className="mb-5">
+        <p className="eyebrow mb-3">Configuration</p>
+        <h1
+          className="text-3xl sm:text-4xl"
+          style={{ color: 'var(--ink)', fontFamily: 'var(--font-display)', fontWeight: 700 }}
+        >
           Settings
         </h1>
       </div>
 
-      {/* Connections status */}
-      <div
-        className="p-4 rounded-xl border mb-8 space-y-2"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <p className="eyebrow mb-3">Connection Status</p>
-        <ConnectionStatus url={settings.notebooklmMcpUrl} label="NotebookLM MCP" />
-        <div className="flex items-center gap-2 text-xs" style={{ fontFamily: 'var(--font-mono)' }}>
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--green)' }} />
-          <span style={{ color: 'var(--green)' }}>Obsidian: local filesystem</span>
+      {/* Connection status */}
+      <section className="mb-5">
+        <p className="eyebrow mb-1">Connection Status</p>
+        <div
+          className="mt-4 rounded-xl border overflow-hidden"
+          style={{
+            background: 'var(--surface)',
+            borderColor: 'var(--border)',
+            boxShadow: '0 1px 3px rgba(26,25,22,0.04)',
+          }}
+        >
+          <div className="px-5 border-b" style={{ borderColor: 'var(--border)' }}>
+            <NotebookLMStatus />
+          </div>
+          <div className="px-5 border-b" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center gap-2.5 py-3">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--green)' }} />
+              <span className="text-sm" style={{ color: 'var(--ink2)', fontFamily: 'var(--font-ui)' }}>
+                Obsidian
+              </span>
+              <span className="text-xs" style={{ color: 'var(--green)', fontFamily: 'var(--font-mono)' }}>local filesystem</span>
+            </div>
+          </div>
+          <div className="px-5">
+            <div className="flex items-center gap-2.5 py-3">
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: 'var(--green)' }} />
+              <span className="text-sm" style={{ color: 'var(--ink2)', fontFamily: 'var(--font-ui)' }}>
+                yt-dlp
+              </span>
+              <span className="text-xs" style={{ color: 'var(--green)', fontFamily: 'var(--font-mono)' }}>system binary</span>
+            </div>
+          </div>
         </div>
-        <div className="flex items-center gap-2 text-xs" style={{ fontFamily: 'var(--font-mono)' }}>
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--green)' }} />
-          <span style={{ color: 'var(--green)' }}>yt-dlp: system binary</span>
-        </div>
-      </div>
+      </section>
+
+      <hr className="rule mb-5" />
 
       {/* NotebookLM */}
-      <section className="mb-8">
+      <section className="mb-5">
         <p className="eyebrow mb-1">NotebookLM</p>
-        <p className="text-xs mb-4" style={{ color: 'var(--muted)' }}>
-          Start the sidecar: <code style={{ fontFamily: 'var(--font-mono)', color: 'var(--amber)' }}>
-            notebooklm-mcp --transport http --port 8000
-          </code>
+        <p
+          className="text-xs mt-2 mb-1"
+          style={{ color: 'var(--muted)', fontFamily: 'var(--font-ui)' }}
+        >
+          Start the sidecar before using:
         </p>
+        <pre
+          className="text-xs px-4 py-3 rounded-lg mb-5 overflow-x-auto"
+          style={{
+            background: 'var(--surface3)',
+            color: 'var(--accent)',
+            fontFamily: 'var(--font-mono)',
+            border: '1px solid var(--border)',
+          }}
+        >
+          notebooklm-mcp --transport http --port 8000
+        </pre>
         <Field
           label="MCP Server URL"
           description="HTTP endpoint for the notebooklm-mcp sidecar"
@@ -149,8 +256,10 @@ export default function SettingsPage() {
         />
       </section>
 
+      <hr className="rule mb-5" />
+
       {/* Obsidian */}
-      <section className="mb-8">
+      <section className="mb-5">
         <p className="eyebrow mb-4">Obsidian Vault</p>
         <Field
           label="Vault research path"
@@ -168,8 +277,10 @@ export default function SettingsPage() {
         />
       </section>
 
+      <hr className="rule mb-5" />
+
       {/* Preferences */}
-      <section className="mb-8">
+      <section className="mb-5">
         <p className="eyebrow mb-4">Preferences</p>
         <Field
           label="Max YouTube results"
@@ -184,37 +295,25 @@ export default function SettingsPage() {
       {/* Save */}
       <button
         onClick={save}
-        className="px-6 py-3 rounded-xl text-sm font-semibold cursor-pointer transition-all"
+        className="px-6 py-3 rounded-xl text-sm font-semibold cursor-pointer transition-all min-h-[52px]"
         style={{
-          background: saved ? 'var(--green-glow)' : 'var(--amber)',
-          color: saved ? 'var(--green)' : 'var(--bg)',
-          border: saved ? '1px solid var(--green)' : 'none',
-          fontFamily: 'var(--font-mono)',
+          background: saved ? 'var(--green-glow)' : 'var(--accent)',
+          color: saved ? 'var(--green)' : '#faf9f6',
+          border: saved ? '1.5px solid var(--green)' : '1.5px solid transparent',
+          fontFamily: 'var(--font-ui)',
+          letterSpacing: '0.02em',
+          boxShadow: saved ? 'none' : '0 1px 3px rgba(139,58,26,0.2)',
         }}
       >
-        {saved ? '✓ saved' : 'Save settings'}
+        {saved ? '✓ Settings saved' : 'Save Settings'}
       </button>
 
-      {/* Sidecar instructions */}
-      <div
-        className="mt-12 p-5 rounded-xl border"
-        style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
-      >
-        <p className="eyebrow mb-3">Starting the NotebookLM sidecar</p>
-        <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>
-          The app needs the NotebookLM MCP server running as an HTTP sidecar. Run this in a terminal before starting the app:
-        </p>
-        <pre
-          className="text-xs p-3 rounded-lg overflow-x-auto"
-          style={{ background: 'var(--surface2)', color: 'var(--amber)', fontFamily: 'var(--font-mono)' }}
-        >
-          {`notebooklm-mcp --transport http --port 8000`}
-        </pre>
-        <p className="text-xs mt-3" style={{ color: 'var(--muted)' }}>
-          Auth is already configured from your existing NotebookLM MCP setup.
-          If you see auth errors, run <code style={{ color: 'var(--amber)' }}>nlm login</code> in the terminal.
-        </p>
-      </div>
+      {/* Auth note */}
+      <p className="text-sm mt-5" style={{ color: 'var(--muted)', fontFamily: 'var(--font-body)' }}>
+        The NotebookLM sidecar starts automatically with the app. If you see auth errors,
+        run <code style={{ fontFamily: 'var(--font-mono)', color: 'var(--accent)', fontSize: '0.8125rem' }}>nlm login</code> in
+        your terminal then use the Start button above.
+      </p>
     </div>
   )
 }

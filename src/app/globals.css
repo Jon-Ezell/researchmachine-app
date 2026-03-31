@@ -1,84 +1,144 @@
-@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Lora:ital,wght@0,400;0,500;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=JetBrains+Mono:wght@300;400;500&display=swap');
 
 @import "tailwindcss";
 
 @theme {
-  --color-bg:          #0a0a09;
-  --color-surface:     #111110;
-  --color-surface2:    #1a1a18;
-  --color-surface3:    #222220;
-  --color-border:      #2a2a27;
-  --color-border2:     #333330;
-  --color-amber:       #f5a623;
-  --color-amber-dim:   #a06a10;
-  --color-rm-white:    #f5f2eb;
-  --color-text:        #d4d0c8;
-  --color-muted:       #6b6b65;
-  --color-muted2:      #4a4a45;
-  --color-green:       #4caf7d;
-  --color-red:         #e05555;
+  --color-bg:           #faf9f6;
+  --color-surface:      #ffffff;
+  --color-surface2:     #f5f4f0;
+  --color-surface3:     #eeebe5;
+  --color-border:       #e4e0d8;
+  --color-border2:      #cec9bf;
+  --color-accent:       #8b3a1a;
+  --color-accent-dim:   #6b2c14;
+  --color-ink:          #1a1916;
+  --color-ink2:         #3c3b37;
+  --color-muted:        #595754;
+  --color-muted2:       #736f68;
+  --color-green:        #1e6b3e;
+  --color-red:          #b83232;
 
-  --font-sans:   'Syne', sans-serif;
-  --font-mono:   'DM Mono', monospace;
-  --font-serif:  'Instrument Serif', serif;
+  --font-display: 'Playfair Display', Georgia, serif;
+  --font-body:    'Lora', Georgia, serif;
+  --font-ui:      'DM Sans', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', 'Courier New', monospace;
+
+  /* keep legacy aliases so existing components don't break */
+  --font-sans:    'DM Sans', system-ui, sans-serif;
+  --font-serif:   'Playfair Display', Georgia, serif;
 }
 
 :root {
-  --bg:           #0a0a09;
-  --surface:      #111110;
-  --surface2:     #1a1a18;
-  --surface3:     #222220;
-  --border:       #2a2a27;
-  --border2:      #333330;
-  --amber:        #f5a623;
-  --amber-dim:    #a06a10;
-  --amber-glow:   rgba(245, 166, 35, 0.12);
-  --amber-glow2:  rgba(245, 166, 35, 0.06);
-  --white:        #f5f2eb;
-  --text:         #d4d0c8;
-  --muted:        #6b6b65;
-  --muted2:       #4a4a45;
-  --green:        #4caf7d;
-  --green-glow:   rgba(76, 175, 125, 0.12);
-  --red:          #e05555;
+  --bg:           #faf9f6;
+  --surface:      #ffffff;
+  --surface2:     #f5f4f0;
+  --surface3:     #eeebe5;
+  --border:       #e4e0d8;
+  --border2:      #cec9bf;
+  --accent:       #8b3a1a;
+  --accent-dim:   #6b2c14;
+  --accent-glow:  rgba(139, 58, 26, 0.09);
+  --accent-glow2: rgba(139, 58, 26, 0.04);
+  --ink:          #1a1916;
+  --ink2:         #3c3b37;
+  --white:        #1a1916; /* legacy alias — maps to ink so old style={{ color:'var(--white)' }} still works */
+  --text:         #3c3b37; /* legacy alias */
+  --muted:        #595754;
+  --muted2:       #736f68;
+  --green:        #1e6b3e;
+  --green-glow:   rgba(30, 107, 62, 0.08);
+  --red:          #b83232;
+  --amber:        #8b3a1a; /* legacy alias → accent */
+  --amber-dim:    #6b2c14;
+  --amber-glow:   rgba(139, 58, 26, 0.09);
+  --amber-glow2:  rgba(139, 58, 26, 0.04);
 }
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+@layer base {
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  body {
+    font-family: 'DM Sans', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 }
 
-html {
-  background: var(--bg);
-  color: var(--text);
-}
-
-body {
-  font-family: 'Syne', sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  min-height: 100vh;
-  overflow-x: hidden;
-  -webkit-font-smoothing: antialiased;
-}
-
-/* Noise texture */
+/* Subtle paper grain */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.025'/%3E%3C/svg%3E");
   pointer-events: none;
   z-index: 0;
-  opacity: 0.4;
+  opacity: 1;
 }
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted2); }
 
 /* Selection */
-::selection { background: var(--amber-glow); color: var(--amber); }
+::selection {
+  background: rgba(139, 58, 26, 0.13);
+  color: var(--accent-dim);
+}
+
+/* Page layout wrapper — explicit so the CSS reset cannot override padding */
+.page-wrapper {
+  position: relative;
+  z-index: 10;
+  max-width: 672px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+@media (min-width: 640px) {
+  .page-wrapper {
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+}
+
+/* Eyebrow label — small caps utility used throughout */
+.eyebrow {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Reading prose — applied to research output text */
+.prose-body {
+  font-family: 'Lora', Georgia, serif;
+  font-size: 1rem;
+  line-height: 1.78;
+  color: var(--ink2);
+}
+
+/* Divider rule */
+.rule {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 0;
+}

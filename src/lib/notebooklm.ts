@@ -2,23 +2,60 @@
  * Thin client for the notebooklm-mcp HTTP sidecar.
  * Run `notebooklm-mcp --transport http --port 8000` before using.
  *
- * Implements JSON-RPC 2.0 over HTTP (streamable-http transport).
+ * MCP streamable-http requires an initialize handshake to get a session ID
+ * before any tool calls can be made.
  */
 
 const MCP_URL = process.env.NOTEBOOKLM_MCP_URL ?? 'http://127.0.0.1:8000/mcp'
 
 let _sessionId: string | null = null
+let _initializing: Promise<void> | null = null
+
+async function initialize(): Promise<void> {
+  const res = await fetch(MCP_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 0,
+      method: 'initialize',
+      params: {
+        protocolVersion: '2024-11-05',
+        capabilities: {},
+        clientInfo: { name: 'researchmachine', version: '1.0.0' },
+      },
+    }),
+  })
+
+  const sid = res.headers.get('mcp-session-id')
+  if (sid) _sessionId = sid
+
+  // Consume body so the connection closes cleanly
+  await res.text()
+
+  // Send initialized notification
+  if (_sessionId) {
+    await fetch(MCP_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'mcp-session-id': _sessionId,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+    }).catch(() => {/* notification, ignore errors */})
+  }
+}
+
+async function ensureSession(): Promise<void> {
+  if (_sessionId) return
+  if (_initializing) return _initializing
+  _initializing = initialize().finally(() => { _initializing = null })
+  return _initializing
+}
 
 async function rpc(method: string, params: Record<string, unknown>): Promise<unknown> {
-  const body = JSON.stringify({
-    jsonrpc: '2.0',
-    id: Date.now(),
-    method: 'tools/call',
-    params: {
-      name: method,
-      arguments: params,
-    },
-  })
+  await ensureSession()
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -26,20 +63,33 @@ async function rpc(method: string, params: Record<string, unknown>): Promise<unk
   }
   if (_sessionId) headers['mcp-session-id'] = _sessionId
 
-  const res = await fetch(MCP_URL, { method: 'POST', headers, body })
+  const res = await fetch(MCP_URL, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: Date.now(),
+      method: 'tools/call',
+      params: { name: method, arguments: params },
+    }),
+  })
 
-  // Capture session id for stateful sessions
+  // Refresh session ID if server rotates it
   const sid = res.headers.get('mcp-session-id')
   if (sid) _sessionId = sid
 
   if (!res.ok) {
     const text = await res.text()
+    // Session expired — reset and retry once
+    if (res.status === 400 && text.includes('session')) {
+      _sessionId = null
+      return rpc(method, params)
+    }
     throw new Error(`NotebookLM MCP error ${res.status}: ${text}`)
   }
 
   const contentType = res.headers.get('content-type') ?? ''
 
-  // SSE stream — collect all event data
   if (contentType.includes('text/event-stream')) {
     const text = await res.text()
     const lines = text.split('\n').filter(l => l.startsWith('data: '))
@@ -57,7 +107,6 @@ async function rpc(method: string, params: Record<string, unknown>): Promise<unk
 function extractContent(json: unknown): unknown {
   if (!json || typeof json !== 'object') return json
   const j = json as Record<string, unknown>
-  // Standard MCP response wraps result in result.content[0].text
   const result = j.result as Record<string, unknown> | undefined
   if (result?.content) {
     const content = result.content as Array<{ type: string; text?: string }>
